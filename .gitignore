@@ -4,3 +4,4 @@ host/.venv/
 __pycache__/
 *.pyc
 .DS_Store
+macos/build/

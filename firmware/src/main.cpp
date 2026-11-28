@@ -11,7 +11,7 @@
  *   0x01 DRAW_FULL  PAYLOAD=9600 字节，240x320 1bpp，MSB first，行优先，1=白
  *   0x02 CLEAR      PAYLOAD=0，整屏黑
  *   0x03 BL         PAYLOAD=1 字节，0=熄屏 1=亮屏
- *   0x04 PING       PAYLOAD=0，回复 PONG\n
+ *   0x04 PING       PAYLOAD=0，回复 PONG\n *   0x05 STATUS     PAYLOAD=0，回复 ST <bit0=BOOT按下>\n
  *
  * 超时 2s 未收满一帧 -> 丢弃并重新同步。
  * BOOT 按键：短按切换背光；长按 >=1s 清屏。
@@ -34,11 +34,13 @@
 #define CMD_CLEAR 0x02
 #define CMD_BL    0x03
 #define CMD_PING  0x04
+#define CMD_STAT  0x05
 
 TFT_eSPI tft = TFT_eSPI();
 static uint8_t payload[FULL_BYTES];
 static uint16_t g_len = 0;
 
+static bool bootDown = false;       // BOOT 当前是否按下（供 STATUS 查询）
 static bool bootLast = HIGH;
 static bool pressing = false;
 static uint32_t pressAt = 0;
@@ -132,8 +134,13 @@ static void handle_cmd(int cmd, uint16_t len) {
       ok = (len == 0);
       if (ok) Serial.println("PONG");
       break;
+    case CMD_STAT:
+      ok = (len == 0);
+      if (ok) Serial.printf("ST %d\n", bootDown ? 1 : 0);
+      break;
   }
-  if (cmd != CMD_PING) Serial.printf(ok ? "OK %02X\n" : "ERR %02X\n", cmd);
+  if (cmd != CMD_PING && cmd != CMD_STAT)
+    Serial.printf(ok ? "OK %02X\n" : "ERR %02X\n", cmd);
 }
 
 static void on_short() {
@@ -168,6 +175,7 @@ void loop() {
   }
 
   bool b = digitalRead(BOOT_PIN);
+  bootDown = (b == LOW);
   if (bootLast == HIGH && b == LOW) {
     delay(40);
     if (digitalRead(BOOT_PIN) == LOW) {
