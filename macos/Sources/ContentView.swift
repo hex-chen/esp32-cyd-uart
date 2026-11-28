@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @ObservedObject var serial = Serial.shared
     @ObservedObject var cpp = CppRunner.shared
+    @ObservedObject var images = ImageLibrary.shared
     @State private var tab = 0
     @State private var text = "你好，串口屏！\n拖拽图片或写 C++ 都能控制它。"
     @State private var titleText = "Mac 上位机"
@@ -85,33 +86,42 @@ struct ContentView: View {
                 }.padding().tabItem { Label("文字", systemImage: "textformat") }.tag(0)
 
                 // 图片
-                VStack(spacing: 12) {
-                    Rectangle().fill(dropTargeted ? Color.blue.opacity(0.2) : Color.gray.opacity(0.1))
-                        .overlay(Text("拖图片到这里（自动转 240x320 点阵）"))
-                        .frame(height: 300)
-                        .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
-                            guard let p = providers.first else { return false }
-                            _ = p.loadObject(ofClass: URL.self) { url, _ in
-                                guard let url, let img = NSImage(contentsOf: url) else { return }
-                                let bits = Framebuffer.shared.renderImage(img)
-                                _ = serial.send(bits: bits)
-                                DispatchQueue.main.async { status = "图片已发送" }
-                            }
-                            return true
-                        }
+                VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Button("选择图片…") {
-                            let panel = NSOpenPanel()
-                            panel.allowedContentTypes = [.image]
-                            panel.allowsMultipleSelection = false
-                            if panel.runModal() == .OK, let url = panel.url,
-                               let img = NSImage(contentsOf: url) {
-                                _ = serial.send(bits: Framebuffer.shared.renderImage(img))
-                                status = "图片已发送"
+                        Button("导入图片到 app…") { images.openPanel() }
+                        Text("拖进来也会存到 app").font(.caption).foregroundColor(.secondary)
+                        Spacer()
+                        Text(images.status).font(.caption).foregroundColor(.secondary)
+                    }
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120))], spacing: 12) {
+                            ForEach(images.items) { item in
+                                VStack(spacing: 4) {
+                                    ImageThumbnail(item: item)
+                                        .frame(width: 110, height: 110)
+                                        .background(Color.gray.opacity(0.1))
+                                        .cornerRadius(6)
+                                        .onTapGesture { images.send(item) }
+                                    HStack {
+                                        Text(item.name).font(.caption).lineLimit(1)
+                                        Button("删") { images.remove(item) }.font(.caption)
+                                    }
+                                }
                             }
                         }
-                        Spacer()
                     }
+                    Rectangle().fill(dropTargeted ? Color.blue.opacity(0.2) : Color.gray.opacity(0.05))
+                        .overlay(Text("拖图片到这里存入 app，点缩略图发送"))
+                        .frame(height: 60)
+                        .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
+                            for p in providers {
+                                _ = p.loadObject(ofClass: NSURL.self) { obj, _ in
+                                    guard let url = obj as? URL else { return }
+                                    _ = images.importImage(url)
+                                }
+                            }
+                            return !providers.isEmpty
+                        }
                 }.padding().tabItem { Label("图片", systemImage: "photo") }.tag(1)
 
                 // C++
