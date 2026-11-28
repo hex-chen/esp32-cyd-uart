@@ -1,0 +1,6 @@
+firmware/.pio/
+firmware/lib/TFT_eSPI/
+host/.venv/
+__pycache__/
+*.pyc
+.DS_Store
