@@ -24,7 +24,9 @@ typedef struct {
   void (*text)(int x, int y, const char *s, int size, int on);
   void (*put_html)(const char *html);                      // HTML 渲染到整屏
   void (*backlight)(int on);
-  int  (*state)(void);                                     // bit0=串口连接 bit1=BOOT按下
+  int  (*state)(void);                                     // bit0=串口连接 bit1=BOOT按下 bit2=触摸按下
+  void (*touch_pos)(int *x, int *y, int *down);            // 当前触摸坐标
+  int  (*touch_in)(int x1, int y1, int x2, int y2);        // 区域内是否被按压
   void (*log)(const char *s);                              // 输出到 app 终端
 } CydApi;
 
@@ -50,6 +52,13 @@ inline void cyd_text(int x,int y,const char *s,int size,int on) { if (cyd_api) c
 inline void cyd_put_html(const char *html) { if (cyd_api) cyd_api->put_html(html); }
 inline void cyd_backlight(int on) { if (cyd_api) cyd_api->backlight(on); }
 inline int  cyd_state()            { return cyd_api ? cyd_api->state() : 0; }
+// 触摸：down=1 表示正在按压，x/y 是 240x320 屏幕坐标
+inline void cyd_touch(int *x, int *y, int *down) {
+  if (cyd_api) cyd_api->touch_pos(x, y, down); else { *x = *y = *down = 0; }
+}
+inline int cyd_touch_in(int x1, int y1, int x2, int y2) {
+  return cyd_api ? cyd_api->touch_in(x1, y1, x2, y2) : 0;
+}
 inline void cyd_log(const char *s) { if (cyd_api) cyd_api->log(s); }
 #endif
 

@@ -17,6 +17,8 @@ struct ContentView: View {
         .appendingPathComponent("Contents/Resources/SDK/example.cpp").path)) ?? "// 写 cyd_main() 控制屏幕"
     @State private var dropTargeted = false
     @State private var status = ""
+    @State private var rx1 = "40"; @State private var ry1 = "60"
+    @State private var rx2 = "200"; @State private var ry2 = "260"
 
     var body: some View {
         VStack(spacing: 0) {
@@ -134,6 +136,37 @@ struct ContentView: View {
                         }
                     }.frame(height: 160).border(Color.gray.opacity(0.3))
                 }.padding().tabItem { Label("C++", systemImage: "chevron.left.forwardslash.chevron.right") }.tag(2)
+
+                // 触摸
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text(serial.touchDown ? "● 按压中" : "○ 未按压")
+                            .foregroundColor(serial.touchDown ? .green : .secondary)
+                            .font(.title2)
+                        Text("X: \(serial.touchX)  Y: \(serial.touchY)")
+                            .font(.system(.title2, design: .monospaced))
+                        Spacer()
+                        Text("原始: \(serial.touchRaw())").font(.caption).foregroundColor(.secondary)
+                    }
+                    Divider()
+                    Text("区域判断（板子上执行）").font(.headline)
+                    HStack {
+                        TextField("x1", text: $rx1).textFieldStyle(.roundedBorder).frame(width: 70)
+                        TextField("y1", text: $ry1).textFieldStyle(.roundedBorder).frame(width: 70)
+                        TextField("x2", text: $rx2).textFieldStyle(.roundedBorder).frame(width: 70)
+                        TextField("y2", text: $ry2).textFieldStyle(.roundedBorder).frame(width: 70)
+                    }
+                    HStack {
+                        Button("查询区域") {
+                            let a = Int(rx1) ?? 0, b = Int(ry1) ?? 0
+                            let c = Int(rx2) ?? 239, d = Int(ry2) ?? 319
+                            status = serial.touchIn(a, b, c, d) ? "区域内：被按压" : "区域内：未按压"
+                        }
+                        Text(status).foregroundColor(.secondary)
+                    }
+                    Text("点击屏幕后用「原始」值校准坐标映射。").font(.caption).foregroundColor(.secondary)
+                    Spacer()
+                }.padding().tabItem { Label("触摸", systemImage: "hand.tap") }.tag(3)
             }
         }
         .frame(minWidth: 820, minHeight: 620)

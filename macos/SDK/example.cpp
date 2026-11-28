@@ -23,6 +23,12 @@ void cyd_main() {
   snprintf(buf, sizeof(buf), "state=%d connected=%d boot=%d", st, st & 1, (st >> 1) & 1);
   cyd_log(buf);
 
+  // 触摸：返回按压坐标 / 区域内是否按压
+  int tx = 0, ty = 0, down = 0;
+  cyd_touch(&tx, &ty, &down);
+  if (down) cyd_fill_rect(tx - 3, ty - 3, 6, 6, 1);
+  if (cyd_touch_in(20, 20, 100, 100)) cyd_fill_rect(200, 20, 20, 20, 1);
+
   cyd_present();  // 真正发送到屏幕
 
   // HTML 整屏渲染（会覆盖上面的图）

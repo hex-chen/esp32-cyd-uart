@@ -9,6 +9,7 @@ final class Serial: ObservableObject {
 
     private var fd: Int32 = -1
     private let lock = NSLock()
+    private let cmdLock = NSLock()   // 查询命令串行化，避免多线程抢回复
 
     var ports: [String] {
         var gt = glob_t()
@@ -44,6 +45,7 @@ final class Serial: ObservableObject {
         connected = true
         say("[serial] 已连接 \(path)")
         pollStatus()
+        startTouchPolling()
     }
 
     func disconnect() {
@@ -95,6 +97,7 @@ final class Serial: ObservableObject {
     }
 
     func ping() -> String {
+        cmdLock.lock(); defer { cmdLock.unlock() }
         guard writeFrame(0x04) else { return "未连接" }
         return readLine(timeoutMs: 500) ?? "超时"
     }
@@ -102,13 +105,15 @@ final class Serial: ObservableObject {
     func pollStatus() {
         DispatchQueue.global(qos: .utility).async {
             while self.fd >= 0 {
+                self.cmdLock.lock()
                 if self.writeFrame(0x05) {
                     if let line = self.readLine(timeoutMs: 200), line.hasPrefix("ST ") {
                         let v = line.dropFirst(3).trimmingCharacters(in: .whitespaces)
-                        let pressed = v == "1"
+                        let pressed = v.contains("1")
                         DispatchQueue.main.async { self.bootPressed = pressed }
                     }
                 }
+                self.cmdLock.unlock()
                 Thread.sleep(forTimeInterval: 0.4)
             }
         }
@@ -117,6 +122,62 @@ final class Serial: ObservableObject {
     func stateBits() -> Int32 {
         var v: Int32 = connected ? 1 : 0
         if bootPressed { v |= 2 }
+        if touchDown { v |= 4 }
         return v
+    }
+
+    @Published var touchDown = false
+    @Published var touchX = 0
+    @Published var touchY = 0
+
+    func queryTouch() {
+        guard connected else { return }
+        cmdLock.lock(); defer { cmdLock.unlock() }
+        if writeFrame(0x06), let line = readLine(timeoutMs: 200), line.hasPrefix("TP ") {
+            let p = line.split(separator: " ").compactMap { Int($0) }
+            if p.count >= 4 {
+                DispatchQueue.main.async {
+                    self.touchDown = p[1] == 1
+                    self.touchX = p[2]
+                    self.touchY = p[3]
+                }
+            }
+        }
+    }
+
+    func touchIn(_ x1: Int, _ y1: Int, _ x2: Int, _ y2: Int) -> Bool {
+        cmdLock.lock(); defer { cmdLock.unlock() }
+        var p = [UInt8]()
+        for v in [x1, y1, x2, y2] {
+            p.append(UInt8(v & 0xff))
+            p.append(UInt8((v >> 8) & 0xff))
+        }
+        guard writeFrame(0x07, p), let line = readLine(timeoutMs: 200) else { return false }
+        return line.hasPrefix("TI 1")
+    }
+
+    func touchRaw() -> String {
+        cmdLock.lock(); defer { cmdLock.unlock() }
+        guard writeFrame(0x08), let line = readLine(timeoutMs: 200) else { return "err" }
+        return line
+    }
+
+    func setCal(xMin: Int, xMax: Int, yMin: Int, yMax: Int, flags: Int) {
+        var p = [UInt8]()
+        for v in [xMin, xMax, yMin, yMax] {
+            p.append(UInt8(v & 0xff)); p.append(UInt8((v >> 8) & 0xff))
+        }
+        p.append(UInt8(flags & 0xff))
+        p.append(0)
+        _ = writeFrame(0x09, p)
+    }
+
+    func startTouchPolling() {
+        DispatchQueue.global(qos: .utility).async {
+            while true {
+                if self.fd >= 0 { self.queryTouch() }
+                Thread.sleep(forTimeInterval: 0.12)
+            }
+        }
     }
 }

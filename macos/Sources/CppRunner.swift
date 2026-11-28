@@ -9,6 +9,8 @@ typealias FText = @convention(c) (Int32, Int32, UnsafePointer<CChar>?, Int32, In
 typealias FStr = @convention(c) (UnsafePointer<CChar>?) -> Void
 typealias F1 = @convention(c) (Int32) -> Void
 typealias FState = @convention(c) () -> Int32
+typealias FTouchPos = @convention(c) (UnsafeMutablePointer<Int32>?, UnsafeMutablePointer<Int32>?, UnsafeMutablePointer<Int32>?) -> Void
+typealias FTouchIn = @convention(c) (Int32, Int32, Int32, Int32) -> Int32
 
 private let noop0: F0 = {}
 private let noop1: F1 = { _ in }
@@ -18,6 +20,8 @@ private let noop5: F5 = { _, _, _, _, _ in }
 private let noopText: FText = { _, _, _, _, _ in }
 private let noopStr: FStr = { _ in }
 private let noopState: FState = { 0 }
+private let noopTouchPos: FTouchPos = { _, _, _ in }
+private let noopTouchIn: FTouchIn = { _, _, _, _ in 0 }
 
 struct CydApiSwift {
     var clear: F0 = noop0
@@ -31,6 +35,8 @@ struct CydApiSwift {
     var put_html: FStr = noopStr
     var backlight: F1 = noop1
     var state: FState = noopState
+    var touch_pos: FTouchPos = noopTouchPos
+    var touch_in: FTouchIn = noopTouchIn
     var log: FStr = noopStr
 }
 
@@ -49,6 +55,15 @@ private let hostText: FText = { Framebuffer.shared.text(Int($0), Int($1), cStr($
 private let hostPutHTML: FStr = { Framebuffer.shared.putHTML(cStr($0)) }
 private let hostBacklight: F1 = { _ = Serial.shared.backlight($0 != 0) }
 private let hostState: FState = { Serial.shared.stateBits() }
+private let hostTouchPos: FTouchPos = { x, y, down in
+    Serial.shared.queryTouch()
+    x?.pointee = Int32(Serial.shared.touchX)
+    y?.pointee = Int32(Serial.shared.touchY)
+    down?.pointee = Serial.shared.touchDown ? 1 : 0
+}
+private let hostTouchIn: FTouchIn = { x1, y1, x2, y2 in
+    Serial.shared.touchIn(Int(x1), Int(y1), Int(x2), Int(y2)) ? 1 : 0
+}
 private let hostLog: FStr = { CppRunner.shared.log(cStr($0)) }
 
 final class CppRunner: ObservableObject {
@@ -76,6 +91,8 @@ final class CppRunner: ObservableObject {
         api.put_html = hostPutHTML
         api.backlight = hostBacklight
         api.state = hostState
+        api.touch_pos = hostTouchPos
+        api.touch_in = hostTouchIn
         api.log = hostLog
     }
 
