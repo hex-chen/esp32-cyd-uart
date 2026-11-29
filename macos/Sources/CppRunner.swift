@@ -22,6 +22,7 @@ private let noopStr: FStr = { _ in }
 private let noopState: FState = { 0 }
 private let noopTouchPos: FTouchPos = { _, _, _ in }
 private let noopTouchIn: FTouchIn = { _, _, _, _ in 0 }
+private let noopSleep: F1 = { _ in }
 
 struct CydApiSwift {
     var clear: F0 = noop0
@@ -37,6 +38,7 @@ struct CydApiSwift {
     var state: FState = noopState
     var touch_pos: FTouchPos = noopTouchPos
     var touch_in: FTouchIn = noopTouchIn
+    var sleep_ms: F1 = noopSleep
     var log: FStr = noopStr
 }
 
@@ -63,6 +65,9 @@ private let hostTouchPos: FTouchPos = { x, y, down in
 }
 private let hostTouchIn: FTouchIn = { x1, y1, x2, y2 in
     Serial.shared.touchIn(Int(x1), Int(y1), Int(x2), Int(y2)) ? 1 : 0
+}
+private let hostSleep: F1 = { ms in
+    Thread.sleep(forTimeInterval: Double(max(0, ms)) / 1000.0)
 }
 private let hostLog: FStr = { CppRunner.shared.log(cStr($0)) }
 
@@ -93,6 +98,7 @@ final class CppRunner: ObservableObject {
         api.state = hostState
         api.touch_pos = hostTouchPos
         api.touch_in = hostTouchIn
+        api.sleep_ms = hostSleep
         api.log = hostLog
     }
 

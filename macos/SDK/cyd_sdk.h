@@ -27,6 +27,7 @@ typedef struct {
   int  (*state)(void);                                     // bit0=串口连接 bit1=BOOT按下 bit2=触摸按下
   void (*touch_pos)(int *x, int *y, int *down);            // 当前触摸坐标
   int  (*touch_in)(int x1, int y1, int x2, int y2);        // 区域内是否被按压
+  void (*sleep_ms)(int ms);                                // 延时毫秒
   void (*log)(const char *s);                              // 输出到 app 终端
 } CydApi;
 
@@ -59,6 +60,7 @@ inline void cyd_touch(int *x, int *y, int *down) {
 inline int cyd_touch_in(int x1, int y1, int x2, int y2) {
   return cyd_api ? cyd_api->touch_in(x1, y1, x2, y2) : 0;
 }
+inline void cyd_sleep(int ms) { if (cyd_api) cyd_api->sleep_ms(ms); }
 inline void cyd_log(const char *s) { if (cyd_api) cyd_api->log(s); }
 #endif
 

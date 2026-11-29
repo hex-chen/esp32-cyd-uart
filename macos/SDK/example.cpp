@@ -31,6 +31,14 @@ void cyd_main() {
 
   cyd_present();  // 真正发送到屏幕
 
+  // 延时动画：sleep 毫秒，每次移动一个方块并刷新
+  for (int x = 0; x < 200; x += 20) {
+    cyd_clear();
+    cyd_fill_rect(x, 280, 16, 16, 1);
+    cyd_present();
+    cyd_sleep(100);
+  }
+
   // HTML 整屏渲染（会覆盖上面的图）
   // cyd_put_html("<h1>你好</h1><p style='font-size:18px'>HTML 直接上屏</p>");
   // cyd_present();
