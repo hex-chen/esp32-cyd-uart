@@ -6,6 +6,7 @@ struct ContentView: View {
     @ObservedObject var serial = Serial.shared
     @ObservedObject var cpp = CppRunner.shared
     @ObservedObject var images = ImageLibrary.shared
+    @ObservedObject var video = VideoPlayer.shared
     @State private var tab = 0
     @State private var text = "你好，串口屏！\n拖拽图片或写 C++ 都能控制它。"
     @State private var titleText = "Mac 上位机"
@@ -177,6 +178,35 @@ struct ContentView: View {
                     Text("点击屏幕后用「原始」值校准坐标映射。").font(.caption).foregroundColor(.secondary)
                     Spacer()
                 }.padding().tabItem { Label("触摸", systemImage: "hand.tap") }.tag(3)
+
+                // 视频
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Button("导入视频…") { video.openPanel() }
+                        Stepper("每 \(video.everyN) 帧取 1", value: $video.everyN, in: 1...30)
+                        Stepper("亮度阈值 \(video.threshold)", value: $video.threshold, in: 10...120)
+                        Spacer()
+                        if video.playing {
+                            Button("停止") { video.pause() }.buttonStyle(.borderedProminent)
+                        } else {
+                            Button("循环播放") { video.play() }.buttonStyle(.borderedProminent)
+                        }
+                    }
+                    Text(video.status).font(.caption).foregroundColor(.secondary)
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120))], spacing: 12) {
+                            ForEach(video.frames) { f in
+                                VStack(spacing: 4) {
+                                    FramePreview(bits: f.bits)
+                                        .frame(width: 110, height: 146)
+                                        .background(Color.black).cornerRadius(4)
+                                        .onTapGesture { video.sendFrame(f) }
+                                    Text("帧 \(f.id + 1)").font(.caption)
+                                }
+                            }
+                        }
+                    }
+                }.padding().tabItem { Label("视频", systemImage: "film") }.tag(4)
             }
         }
         .frame(minWidth: 820, minHeight: 620)

@@ -13,6 +13,7 @@ swiftc -O -parse-as-library \
   "$ROOT/Sources/Framebuffer.swift" \
   "$ROOT/Sources/CppRunner.swift" \
   "$ROOT/Sources/ImageLibrary.swift" \
+  "$ROOT/Sources/VideoPlayer.swift" \
   -o "$CONTENTS/MacOS/CYD串口屏"
 
 cp "$ROOT/SDK/cyd_sdk.h" "$ROOT/SDK/cyd_sdk.cpp" "$ROOT/SDK/example.cpp" \
